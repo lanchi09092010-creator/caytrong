@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HomeGarden - Quản Lý & Theo Dõi Cây Trồng Tại Nhà</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .game-title {
+            color: #1e6d42;
+            text-shadow: 
+                -3px -3px 0 #fff, 3px -3px 0 #fff, -3px 3px 0 #fff, 3px 3px 0 #fff,
+                -5px 0 0 #fff, 5px 0 0 #fff, 0 -5px 0 #fff, 0 5px 0 #fff,
+                0 8px 15px rgba(0,0,0,0.15);
+        }
+        .game-btn {
+            background-color: #237449;
+            color: #fff;
+            text-shadow: -2px -2px 0 #114529, 2px -2px 0 #114529, -2px 2px 0 #114529, 2px 2px 0 #114529;
+            box-shadow: 0 8px 0 #164e30, 0 15px 20px rgba(0,0,0,0.2);
+        }
+        .game-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 0 #164e30, 0 20px 25px rgba(0,0,0,0.25);
+        }
+        .game-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 4px 0 #164e30, 0 8px 10px rgba(0,0,0,0.15);
+        }
+    </style>
+</head>
+<body class="bg-emerald-50 min-h-screen text-slate-800">
+
+    <!-- 1. MÀN HÌNH MỞ ĐẦU -->
+    <div id="welcome-screen" class="fixed inset-0 bg-gradient-to-b from-sky-200 via-emerald-100 to-emerald-300 flex flex-col items-center justify-center p-4 z-50 transition-all duration-500">
+        <div class="absolute inset-0 opacity-20 pointer-events-none bg-[radial-gradient(#10b981_1px,transparent_1px)] [background-size:16px_16px]"></div>
+
+        <div class="text-center space-y-8 z-10 max-w-lg px-4">
+            <h1 class="text-5xl md:text-7xl font-black tracking-wider uppercase game-title select-none">
+                HOMEGARDEN
+            </h1>
+
+            <div>
+                <button id="start-btn" class="game-btn text-2xl md:text-3xl font-extrabold px-12 py-3.5 rounded-full transition-all duration-150 inline-flex items-center gap-3 cursor-pointer">
+                    START
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. MÀN HÌNH ĐĂNG NHẬP / ĐĂNG KÝ -->
+    <div id="auth-screen" class="hidden fixed inset-0 bg-emerald-900/40 backdrop-blur-md flex items-center justify-center p-4 z-40">
+        <div class="bg-white p-6 md:p-8 rounded-3xl shadow-2xl max-w-md w-full space-y-6">
+            <div class="text-center space-y-2">
+                <div class="inline-flex items-center justify-center w-12 h-12 bg-emerald-100 rounded-full text-emerald-600 mb-1">
+                    <i class="fa-solid fa-leaf text-2xl"></i>
+                </div>
+                <h2 id="auth-title" class="text-2xl font-bold text-slate-800">Đăng Nhập</h2>
+                <p class="text-xs text-slate-400">Quản lý và theo dõi tiến độ phát triển cây trồng tại nhà</p>
+            </div>
+
+            <form id="auth-form" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Tên đăng nhập</label>
+                    <input type="text" id="auth-username" required placeholder="Nhập tên đăng nhập..." class="w-full p-3 border rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Mật khẩu</label>
+                    <input type="password" id="auth-password" required placeholder="Nhập mật khẩu..." class="w-full p-3 border rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none text-sm">
+                </div>
+
+                <div id="auth-error" class="text-xs text-rose-500 hidden font-medium text-center"></div>
+
+                <button type="submit" id="auth-btn" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl transition text-sm shadow-md shadow-emerald-600/20">
+                    Đăng Nhập
+                </button>
+            </form>
+
+            <div class="text-center pt-2 border-t">
+                <p class="text-xs text-slate-500">
+                    <span id="auth-switch-text">Chưa có tài khoản?</span>
+                    <button id="auth-switch-btn" type="button" class="font-bold text-emerald-600 hover:underline ml-1">Đăng ký ngay</button>
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. MAIN APP CONTENT -->
+    <div id="main-app" class="hidden">
+        <nav class="bg-emerald-700 text-white p-4 shadow-md sticky top-0 z-30">
+            <div class="max-w-6xl mx-auto flex justify-between items-center">
+                <h1 class="text-xl font-bold flex items-center gap-2">
+                    <i class="fa-solid fa-leaf text-emerald-300"></i> HomeGarden
+                </h1>
+                <div class="flex items-center gap-3">
+                    <!-- Nút Bật/Tắt Thông Báo -->
+                    <button id="notification-toggle-btn" onclick="toggleNotificationSetting()" class="text-xs px-3 py-1.5 rounded-full transition flex items-center gap-1 shadow-sm cursor-pointer bg-amber-500 hover:bg-amber-600 text-white">
+                        <i id="notification-icon" class="fa-solid fa-bell"></i> 
+                        <span id="notification-btn-text" class="hidden sm:inline">Bật thông báo</span>
+                    </button>
+
+                    <span class="text-xs bg-emerald-800 px-3 py-1.5 rounded-full flex items-center gap-2">
+                        <i class="fa-solid fa-user-circle"></i> <span id="user-display-name" class="font-semibold">User</span>
+                    </span>
+                    <button onclick="logout()" class="text-xs bg-rose-500/80 hover:bg-rose-600 text-white px-3 py-1.5 rounded-full transition flex items-center gap-1 cursor-pointer">
+                        <i class="fa-solid fa-right-from-bracket"></i> Đăng xuất
+                    </button>
+                </div>
+            </div>
+        </nav>
+
+        <div class="max-w-6xl mx-auto p-4 md:p-6 grid grid-cols-1 md:grid-cols-3 gap-6">
+            
+            <!-- Sidebar: Form Thêm Cây Mới -->
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-emerald-100 h-fit space-y-4">
+                <h2 class="text-lg font-bold text-emerald-900 flex items-center gap-2 border-b pb-3">
+                    <i class="fa-solid fa-plus-circle text-emerald-600"></i> Thêm Cây Mới
+                </h2>
+                <form id="add-plant-form" class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Tên cây *</label>
+                        <input type="text" id="plant-name" required placeholder="Ví dụ: Trầu Bà Đế Vương" class="w-full p-2 border rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none text-sm">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Ngày bắt đầu trồng *</label>
+                        <input type="date" id="plant-start-date" required class="w-full p-2 border rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none text-sm">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Loại cây</label>
+                        <select id="plant-type" class="w-full p-2 border rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none text-sm">
+                            <option value="Cây trong nhà / Bóng râm">Cây trong nhà / Bóng râm</option>
+                            <option value="Cây mọng nước / Sen đá / Xương rồng">Cây mọng nước / Sen đá / Xương rồng</option>
+                            <option value="Cây cảnh lá ngoài trời">Cây cảnh lá ngoài trời</option>
+                            <option value="Cây ăn trái / Rau củ">Cây ăn trái / Rau củ</option>
+                            <option value="Cây hoa cảnh">Cây hoa cảnh</option>
+                        </select>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Tần suất tưới *</label>
+                            <select id="water-freq" class="w-full p-2 border rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none text-sm">
+                                <option value="1">Hằng ngày</option>
+                                <option value="3" selected>Cách 3 ngày</option>
+                                <option value="7">Hằng tuần</option>
+                                <option value="14">2 tuần/lần</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Thời gian trưởng thành</label>
+                            <input type="text" id="plant-maturity" placeholder="Ví dụ: 6 tháng" class="w-full p-2 border rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none text-sm">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Vị trí & Ánh sáng</label>
+                        <input type="text" id="plant-location" placeholder="Ví dụ: Ban công, Nắng bán phần..." class="w-full p-2 border rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none text-sm">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Cách chăm sóc đặc biệt</label>
+                        <textarea id="plant-care-guide" rows="2" placeholder="Nhu cầu phân bón, độ ẩm..." class="w-full p-2 border rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none text-sm"></textarea>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Bệnh thường gặp & Cách xử lý</label>
+                        <textarea id="plant-diseases" rows="2" placeholder="Ví dụ: Rệp sáp -> Xịt nước xà phòng..." class="w-full p-2 border rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none text-sm"></textarea>
+                    </div>
+
+                    <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-2.5 rounded-lg transition text-sm cursor-pointer">
+                        Lưu Vào Danh Sách
+                    </button>
+                </form>
+            </div>
+
+            <!-- Main Dashboard -->
+            <div class="md:col-span-2 space-y-6">
+                <!-- Thống kê nhanh -->
+                <div class="grid grid-cols-3 gap-4">
+                    <div class="bg-white p-4 rounded-xl border border-emerald-100 shadow-sm text-center">
+                        <p class="text-xs text-slate-500 uppercase font-semibold">Tổng số cây</p>
+                        <p id="total-plants" class="text-2xl font-bold text-emerald-700">0</p>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl border border-emerald-100 shadow-sm text-center">
+                        <p class="text-xs text-slate-500 uppercase font-semibold">Cần tưới hôm nay</p>
+                        <p id="need-water" class="text-2xl font-bold text-amber-600">0</p>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl border border-emerald-100 shadow-sm text-center">
+                        <p class="text-xs text-slate-500 uppercase font-semibold">Lịch chờ làm</p>
+                        <p id="total-tasks" class="text-2xl font-bold text-sky-600">0</p>
+                    </div>
+                </div>
+
+                <!-- PHẦN LỊCH NHẮC NHỜ CÔNG VIỆC -->
+                <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm space-y-4">
+                    <div class="flex justify-between items-center border-b pb-3">
+                        <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                            <i class="fa-solid fa-calendar-check text-emerald-600"></i> Lịch Nhắc Nhở Công Việc
+                        </h2>
+                        <button onclick="toggleTaskForm()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg transition flex items-center gap-1 cursor-pointer">
+                            <i class="fa-solid fa-plus"></i> Thêm Lịch Mới
+                        </button>
+                    </div>
+
+                    <!-- Form Tạo Lịch Nhắc Nhở -->
+                    <form id="add-task-form" class="hidden bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Loại công việc *</label>
+                                <select id="task-type" required class="w-full p-2 border rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none text-sm bg-white">
+                                    <option value="Bón phân">🧪 Bón phân</option>
+                                    <option value="Bắt sâu / Tỉa lá">✂️ Bắt sâu / Tỉa lá</option>
+                                    <option value="Thay chậu / Đất">🪴 Thay chậu / Đất</option>
+                                    <option value="Phun thuốc phòng bệnh">🛡️ Phun thuốc phòng bệnh</option>
+                                    <option value="Vệ sinh lá">🚿 Vệ sinh lá</option>
+                                    <option value="Tưới nước đặc biệt">💧 Tưới nước đặc biệt</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Tên cây hoặc loại cây *</label>
+                                <input type="text" id="task-plant-input" list="plant-suggestions" required placeholder="Gõ tên cây (VD: Sen đá, Trầu bà...)" class="w-full p-2 border rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none text-sm bg-white">
+                                <datalist id="plant-suggestions"></datalist>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Ngày thực hiện *</label>
+                                <input type="date" id="task-date" required class="w-full p-2 border rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none text-sm bg-white">
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Tần suất lặp lại *</label>
+                                <select id="task-repeat" required class="w-full p-2 border rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none text-sm bg-white">
+                                    <option value="none">Không lặp lại</option>
+                                    <option value="daily">Hằng ngày</option>
+                                    <option value="weekly">Hằng tuần (Cách 7 ngày)</option>
+                                    <option value="monthly">Hằng tháng</option>
+                                    <option value="yearly">Hằng năm</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Ghi chú thêm</label>
+                            <input type="text" id="task-note" placeholder="Ví dụ: Pha 5ml phân NPK với 2 lít nước..." class="w-full p-2 border rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none text-sm bg-white">
+                        </div>
+
+                        <div class="flex justify-end gap-2 pt-1">
+                            <button type="button" onclick="toggleTaskForm()" class="px-3 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-600 rounded-lg text-xs font-semibold">Hủy</button>
+                            <button type="submit" class="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold">Lưu Nhắc Nhở</button>
+                        </div>
+                    </form>
+
+                    <!-- Danh sách Lịch Nhắc Nhở -->
+                    <div id="task-list" class="space-y-2"></div>
+                </div>
+
+                <!-- BIỂU ĐỒ TĂNG TRƯỞNG -->
+                <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm space-y-4">
+                    <div class="flex justify-between items-center border-b pb-3 flex-wrap gap-2">
+                        <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                            <i class="fa-solid fa-chart-line text-emerald-600"></i> Biểu Đồ Tăng Trưởng
+                        </h2>
+                        <div class="flex gap-2">
+                            <button id="chart-filter-day" onclick="updateChartFilter('day')" class="px-3 py-1 text-xs font-bold rounded-lg bg-emerald-600 text-white shadow-sm transition">
+                                Theo Ngày
+                            </button>
+                            <button id="chart-filter-month" onclick="updateChartFilter('month')" class="px-3 py-1 text-xs font-bold rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
+                                Theo Tháng
+                            </button>
+                        </div>
+                    </div>
+                    <div class="relative w-full h-64">
+                        <canvas id="growthChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- CẢNH BÁO NHẮC TƯỚI -->
+                <div id="reminder-alert" class="hidden bg-amber-50 border-l-4 border-amber-500 p-4 rounded-r-xl shadow-sm">
+                    <div class="flex items-start">
+                        <div class="flex-shrink-0">
+                            <i class="fa-solid fa-bell text-amber-500 text-xl"></i>
+                        </div>
+                        <div class="ml-3">
+                            <h3 class="text-sm font-bold text-amber-800">Cảnh báo nhắc tưới cây!</h3>
+                            <div id="reminder-list" class="mt-1 text-xs text-amber-700 space-y-0.5"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Danh sách cây trồng -->
+                <div>
+                    <h2 class="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
+                        <i class="fa-solid fa-list-check text-emerald-600"></i> Danh Sách Cây Trồng
+                    </h2>
+                    <div id="plant-list" class="space-y-4"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL TẢI NHẬT KÝ HẰNG NGÀY -->
+    <div id="photo-modal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 shadow-xl">
+            <div class="flex justify-between items-center border-b pb-3">
+                <h3 class="font-bold text-slate-800 flex items-center gap-2">
+                    <i class="fa-solid fa-book-bookmark text-emerald-600"></i> Nhật Ký Theo Dõi Hằng Ngày
+                </h3>
+                <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <form id="add-photo-form" class="space-y-3">
+                <input type="hidden" id="modal-plant-id">
+                
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Ngày ghi nhật ký *</label>
+                    <input type="date" id="photo-date" required class="w-full p-2 border rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none text-sm">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Chiều cao cây (cm)</label>
+                        <input type="number" step="0.1" id="plant-height" placeholder="Ví dụ: 15.5" class="w-full p-2 border rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Tình trạng sức khỏe *</label>
+                        <select id="plant-health" required class="w-full p-2 border rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none text-sm">
+                            <option value="Tốt">🟢 Tốt (Tươi tốt)</option>
+                            <option value="Bình thường" selected>🟡 Bình thường</option>
+                            <option value="Kém">🔴 Kém (Héo/Sâu bệnh)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Hình ảnh cây hôm nay</label>
+                    <input type="file" id="photo-file" accept="image/*" class="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer">
+                </div>
+                
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Ghi chú thêm trong ngày</label>
+                    <textarea id="photo-caption" rows="2" placeholder="Ví dụ: Nảy thêm 2 lá non, đã bón phân hữu cơ..." class="w-full p-2 border rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none text-sm"></textarea>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg text-xs font-semibold">Hủy</button>
+                    <button type="submit" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold">Lưu Nhật Ký</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('plant-start-date').valueAsDate = new Date();
+        document.getElementById('task-date').valueAsDate = new Date();
+
+        // --- 1. WELCOME -> AUTH SCREEN ---
+        const welcomeScreen = document.getElementById('welcome-screen');
+        const authScreen = document.getElementById('auth-screen');
+        const startBtn = document.getElementById('start-btn');
+
+        startBtn.addEventListener('click', () => {
+            welcomeScreen.classList.add('hidden');
+            if (currentUser) {
+                loginUser(currentUser);
+            } else {
+                authScreen.classList.remove('hidden');
+            }
+        });
+
+        // --- 2. AUTHENTICATION ---
+        let currentUser = localStorage.getItem('logged_in_user') || null;
+        let isModeLogin = true;
+
+        const mainApp = document.getElementById('main-app');
+        const authForm = document.getElementById('auth-form');
+        const authTitle = document.getElementById('auth-title');
+        const authBtn = document.getElementById('auth-btn');
+        const authSwitchBtn = document.getElementById('auth-switch-btn');
+        const authSwitchText = document.getElementById('auth-switch-text');
+        const authError = document.getElementById('auth-error');
+
+        authSwitchBtn.addEventListener('click', () => {
+            isModeLogin = !isModeLogin;
+            authError.classList.add('hidden');
+            if (isModeLogin) {
+                authTitle.innerText = "Đăng Nhập";
+                authBtn.innerText = "Đăng Nhập";
+                authSwitchText.innerText = "Chưa có tài khoản?";
+                authSwitchBtn.innerText = "Đăng ký ngay";
+            } else {
+                authTitle.innerText = "Đăng Ký Tài Khoản";
+                authBtn.innerText = "Tạo Tài Khoản";
+                authSwitchText.innerText = "Đã có tài khoản?";
+                authSwitchBtn.innerText = "Đăng nhập ngay";
+            }
+        });
+
+        authForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const username = document.getElementById('auth-username').value.trim().toLowerCase();
+            const password = document.getElementById('auth-password').value;
+            const users = JSON.parse(localStorage.getItem('app_users')) || {};
+
+            if (isModeLogin) {
+                if (users[username] && users[username] === password) {
+                    loginUser(username);
+                } else {
+                    showAuthError('Tên đăng nhập hoặc mật khẩu không chính xác!');
+                }
+            } else {
+                if (users[username]) {
+                    showAuthError('Tên đăng nhập này đã tồn tại!');
+                } else {
+                    users[username] = password;
+                    localStorage.setItem('app_users', JSON.stringify(users));
+                    loginUser(username);
+                }
+            }
+        });
+
+        function showAuthError(msg) {
+            authError.innerText = msg;
+            authError.classList.remove('hidden');
+        }
+
+        function loginUser(username) {
+            currentUser = username;
+            localStorage.setItem('logged_in_user', username);
+            document.getElementById('user-display-name').innerText = username;
+            welcomeScreen.classList.add('hidden');
+            authScreen.classList.add('hidden');
+            mainApp.classList.remove('hidden');
+            loadUserData();
+        }
+
+        function logout() {
+            localStorage.removeItem('logged_in_user');
+            currentUser = null;
+            mainApp.classList.add('hidden');
+            welcomeScreen.classList.remove('hidden');
+            authForm.reset();
+        }
+
+        // --- 3. QUẢN LÝ THÔNG BÁO (BẬT / TẮT) ---
+        let isNotificationEnabled = localStorage.getItem('app_notification_enabled') === 'true';
+
+        function updateNotificationBtnUI() {
+            const btn = document.getElementById('notification-toggle-btn');
+            const icon = document.getElementById('notification-icon');
+            const text = document.getElementById('notification-btn-text');
+
+            if (!("Notification" in window)) {
+                btn.className = "text-xs px-3 py-1.5 rounded-full bg-slate-300 text-slate-500 cursor-not-allowed";
+                text.innerText = "Không hỗ trợ thông báo";
+                return;
+            }
+
+            if (Notification.permission === "granted" && isNotificationEnabled) {
+                btn.className = "text-xs px-3 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer shadow-sm transition";
+                icon.className = "fa-solid fa-bell";
+                text.innerText = "Đã bật thông báo";
+            } else if (isNotificationEnabled === false) {
+                btn.className = "text-xs px-3 py-1.5 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-600 cursor-pointer transition";
+                icon.className = "fa-solid fa-bell-slash";
+                text.innerText = "Đã tắt thông báo";
+            } else {
+                btn.className = "text-xs px-3 py-1.5 rounded-full bg-amber-500 hover:bg-amber-600 text-white cursor-pointer shadow-sm transition";
+                icon.className = "fa-solid fa-bell";
+                text.innerText = "Bật thông báo";
+            }
+        }
+
+        function toggleNotificationSetting() {
+            if (!("Notification" in window)) {
+                alert("Trình duyệt của bạn không hỗ trợ tính năng thông báo.");
+                return;
+            }
+
+            if (Notification.permission === "granted") {
+                isNotificationEnabled = !isNotificationEnabled;
+                localStorage.setItem('app_notification_enabled', isNotificationEnabled);
+                updateNotificationBtnUI();
+                if (isNotificationEnabled) {
+                    checkAndSendBrowserNotifications();
+                }
+            } else {
+                Notification.requestPermission().then(permission => {
+                    if (permission === "granted") {
+                        isNotificationEnabled = true;
+                        localStorage.setItem('app_notification_enabled', true);
+                        updateNotificationBtnUI();
+                        checkAndSendBrowserNotifications();
+                    } else {
+                        alert("Bạn đã từ chối cấp quyền thông báo trên trình duyệt.");
+                    }
+                });
+            }
+        }
+
+        function checkAndSendBrowserNotifications() {
+            if ("Notification" in window && Notification.permission === "granted" && isNotificationEnabled) {
+                const today = new Date();
+                today.setHours(0,0,0,0);
+                const needWaterNames = [];
+
+                plants.forEach(plant => {
+                    const nextWater = calculateNextWater(plant.lastWatered, plant.waterFreq);
+                    nextWater.setHours(0,0,0,0);
+                    if (!plant.isWateredToday && nextWater <= today) {
+                        needWaterNames.push(plant.name);
+                    }
+                });
+
+                if (needWaterNames.length > 0) {
+                    new Notification("HOMEGARDEN - Nhắc Nhở Tưới Cây 🌿", {
+                        body: `Hôm nay bạn có ${needWaterNames.length} cây cần tưới: ${needWaterNames.join(', ')}`,
+                        icon: "https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/png/leaf.png"
+                    });
+                }
+            }
+        }
+
+        // --- 4. QUẢN LÝ DỮ LIỆU CÂY TRỒNG & TÁC VỤ ---
+        let plants = [];
+        let tasks = [];
+
+        function loadUserData() {
+            const savedPlants = localStorage.getItem(`plants_${currentUser}`);
+            const savedTasks = localStorage.getItem(`tasks_${currentUser}`);
+            plants = savedPlants ? JSON.parse(savedPlants) : [];
+            tasks = savedTasks ? JSON.parse(savedTasks) : [];
+            updatePlantSuggestions();
+            updateNotificationBtnUI();
+            renderPlants();
+            renderTasks();
+        }
+
+        function savePlants() {
+            localStorage.setItem(`plants_${currentUser}`, JSON.stringify(plants));
+            updatePlantSuggestions();
+            renderPlants();
+        }
+
+        function saveTasks() {
+            localStorage.setItem(`tasks_${currentUser}`, JSON.stringify(tasks));
+            renderTasks();
+        }
+
+        function updatePlantSuggestions() {
+            const datalist = document.getElementById('plant-suggestions');
+            let html = `
+                <option value="Cây trong nhà / Bóng râm"></option>
+                <option value="Cây mọng nước / Sen đá / Xương rồng"></option>
+                <option value="Cây cảnh lá ngoài trời"></option>
+                <option value="Cây ăn trái / Rau củ"></option>
+                <option value="Cây hoa cảnh"></option>
+            `;
+            plants.forEach(p => {
+                html += `<option value="${p.name}"></option>`;
+            });
+            datalist.innerHTML = html;
+        }
+
+        function calculateDaysGrowing(startDateStr) {
+            if (!startDateStr) return 0;
+            const start = new Date(startDateStr);
+            const today = new Date();
+            const diffTime = Math.abs(today - start);
+            return Math.floor(diffTime / (1000 * 60 * 60 * 24));
+        }
+
+        function calculateNextWater(lastWateredDate, freq) {
+            const last = new Date(lastWateredDate);
+            last.setDate(last.getDate() + parseInt(freq));
+            return last;
+        }
+
+        function toggleWaterPlant(id) {
+            const todayStr = new Date().toISOString().split('T')[0];
+            plants = plants.map(p => {
+                if (p.id === id) {
+                    if (p.isWateredToday) {
+                        return { ...p, isWateredToday: false };
+                    } else {
+                        return { ...p, isWateredToday: true, lastWatered: todayStr };
+                    }
+                }
+                return p;
+            });
+            savePlants();
+        }
+
+        function deletePlant(id) {
+            if(confirm('Bạn có chắc muốn xóa cây này khỏi danh sách?')) {
+                plants = plants.filter(p => p.id !== id);
+                savePlants();
+            }
+        }
+
+        function updateStage(id, value) {
+            plants = plants.map(p => p.id === id ? { ...p, stage: parseInt(value) } : p);
+            localStorage.setItem(`plants_${currentUser}`, JSON.stringify(plants));
+            document.getElementById(`stage-val-${id}`).innerText = value + '%';
+            renderGrowthChart();
+        }
+
+        // --- 5. LỊCH NHẮC NHỜ CÔNG VIỆC ---
+        function toggleTaskForm() {
+            document.getElementById('add-task-form').classList.toggle('hidden');
+        }
+
+        document.getElementById('add-task-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const newTask = {
+                id: Date.now(),
+                type: document.getElementById('task-type').value,
+                plantName: document.getElementById('task-plant-input').value.trim(),
+                date: document.getElementById('task-date').value,
+                repeat: document.getElementById('task-repeat').value,
+                note: document.getElementById('task-note').value,
+                completed: false
+            };
+            tasks.unshift(newTask);
+            saveTasks();
+            toggleTaskForm();
+            e.target.reset();
+            document.getElementById('task-date').valueAsDate = new Date();
+        });
+
+        function toggleTaskStatus(id) {
+            tasks = tasks.map(t => {
+                if (t.id === id) {
+                    const nextCompleted = !t.completed;
+                    
+                    if (nextCompleted && t.repeat !== 'none') {
+                        const nextDate = new Date(t.date);
+                        if (t.repeat === 'daily') nextDate.setDate(nextDate.getDate() + 1);
+                        if (t.repeat === 'weekly') nextDate.setDate(nextDate.getDate() + 7);
+                        if (t.repeat === 'monthly') nextDate.setMonth(nextDate.getMonth() + 1);
+                        if (t.repeat === 'yearly') nextDate.setFullYear(nextDate.getFullYear() + 1);
+
+                        tasks.push({
+                            ...t,
+                            id: Date.now(),
+                            date: nextDate.toISOString().split('T')[0],
+                            completed: false
+                        });
+                    }
+                    return { ...t, completed: nextCompleted };
+                }
+                return t;
+            });
+            saveTasks();
+        }
+
+        function deleteTask(id) {
+            tasks = tasks.filter(t => t.id !== id);
+            saveTasks();
+        }
+
+        function renderTasks() {
+            const container = document.getElementById('task-list');
+            container.innerHTML = '';
+
+            const pendingTasks = tasks.filter(t => !t.completed);
+            document.getElementById('total-tasks').innerText = pendingTasks.length;
+
+            if (tasks.length === 0) {
+                container.innerHTML = `<p class="text-xs text-slate-400 text-center py-3">Chưa có lịch nhắc nhở công việc nào.</p>`;
+                return;
+            }
+
+            const repeatLabels = {
+                'none': 'Không lặp',
+                'daily': 'Hằng ngày',
+                'weekly': 'Hằng tuần',
+                'monthly': 'Hằng tháng',
+                'yearly': 'Hằng năm'
+            };
+
+            tasks.forEach(t => {
+                const taskDateFormatted = new Date(t.date).toLocaleDateString('vi-VN');
+
+                const card = document.createElement('div');
+                card.className = `p-3 rounded-xl border flex justify-between items-center text-xs transition ${t.completed ? 'bg-slate-50 border-slate-200 opacity-60' : 'bg-white border-emerald-100 shadow-sm'}`;
+                card.innerHTML = `
+                    <div class="space-y-0.5">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="font-bold text-slate-800 ${t.completed ? 'line-through' : ''}">${t.type}</span>
+                            <span class="px-2 py-0.5 bg-emerald-50 text-emerald-700 rounded-md font-semibold text-[10px]"><i class="fa-solid fa-leaf mr-1"></i>${t.plantName || 'Cây trồng'}</span>
+                            <span class="px-2 py-0.5 bg-slate-100 text-slate-600 rounded-md font-semibold text-[10px]"><i class="fa-solid fa-rotate mr-1"></i>${repeatLabels[t.repeat]}</span>
+                        </div>
+                        <p class="text-slate-500">
+                            <i class="fa-solid fa-calendar text-emerald-600 mr-1"></i>Thực hiện: <strong>${taskDateFormatted}</strong>
+                            ${t.note ? `<span class="ml-2 text-slate-400">| ${t.note}</span>` : ''}
+                        </p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="toggleTaskStatus(${t.id})" class="px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${t.completed ? 'bg-slate-200 text-slate-600' : 'bg-emerald-600 hover:bg-emerald-700 text-white'}">
+                            <i class="fa-solid ${t.completed ? 'fa-rotate-left' : 'fa-check'}"></i> ${t.completed ? 'Làm lại' : 'Xong'}
+                        </button>
+                        <button onclick="deleteTask(${t.id})" class="text-slate-400 hover:text-rose-500 p-1 cursor-pointer">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        // --- 6. BIỂU ĐỒ TĂNG TRƯỞNG ---
+        let growthChartInstance = null;
+        let currentChartMode = 'day';
+
+        function updateChartFilter(mode) {
+            currentChartMode = mode;
+            const dayBtn = document.getElementById('chart-filter-day');
+            const monthBtn = document.getElementById('chart-filter-month');
+
+            if (mode === 'day') {
+                dayBtn.className = "px-3 py-1 text-xs font-bold rounded-lg bg-emerald-600 text-white shadow-sm transition";
+                monthBtn.className = "px-3 py-1 text-xs font-bold rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 transition";
+            } else {
+                monthBtn.className = "px-3 py-1 text-xs font-bold rounded-lg bg-emerald-600 text-white shadow-sm transition";
+                dayBtn.className = "px-3 py-1 text-xs font-bold rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 transition";
+            }
+            renderGrowthChart();
+        }
+
+        function renderGrowthChart() {
+            const ctx = document.getElementById('growthChart').getContext('2d');
+            let labels = [];
+            let datasets = [];
+
+            if (currentChartMode === 'day') {
+                for (let i = 6; i >= 0; i--) {
+                    const d = new Date();
+                    d.setDate(d.getDate() - i);
+                    labels.push(d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' }));
+                }
+
+                datasets = plants.map((plant, index) => {
+                    const colors = ['#10b981', '#3b82f6', '#f59e0b', '#ec4899', '#8b5cf6'];
+                    const color = colors[index % colors.length];
+                    const currentStage = plant.stage || 10;
+                    const dataPoints = labels.map((_, idx) => {
+                        const step = (currentStage / 7);
+                        return Math.min(100, Math.round((idx + 1) * step));
+                    });
+
+                    return {
+                        label: plant.name,
+                        data: dataPoints,
+                        borderColor: color,
+                        backgroundColor: color + '20',
+                        tension: 0.3,
+                        fill: true
+                    };
+                });
+            } else {
+                for (let i = 5; i >= 0; i--) {
+                    const d = new Date();
+                    d.setMonth(d.getMonth() - i);
+                    labels.push(`Tháng ${d.getMonth() + 1}`);
+                }
+
+                datasets = plants.map((plant, index) => {
+                    const colors = ['#10b981', '#3b82f6', '#f59e0b', '#ec4899', '#8b5cf6'];
+                    const color = colors[index % colors.length];
+                    const currentStage = plant.stage || 10;
+                    const dataPoints = labels.map((_, idx) => {
+                        const step = (currentStage / 6);
+                        return Math.min(100, Math.round((idx + 1) * step));
+                    });
+
+                    return {
+                        label: plant.name,
+                        data: dataPoints,
+                        borderColor: color,
+                        backgroundColor: color + '20',
+                        tension: 0.3,
+                        fill: true
+                    };
+                });
+            }
+
+            if (growthChartInstance) {
+                growthChartInstance.destroy();
+            }
+
+            growthChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: { labels: labels, datasets: datasets },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100,
+                            title: { display: true, text: 'Mức độ phát triển (%)', font: { size: 10 } }
+                        }
+                    },
+                    plugins: {
+                        legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } }
+                    }
+                }
+            });
+        }
+
+        // --- 7. NHẬT KÝ HẰNG NGÀY ---
+        function openPhotoModal(plantId) {
+            document.getElementById('modal-plant-id').value = plantId;
+            document.getElementById('add-photo-form').reset();
+            document.getElementById('photo-date').valueAsDate = new Date();
+            document.getElementById('photo-modal').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('photo-modal').classList.add('hidden');
+        }
+
+        function deletePhoto(plantId, photoIndex) {
+            if(confirm('Xóa nhật ký này?')) {
+                const plant = plants.find(p => p.id === plantId);
+                if(plant && plant.journal) {
+                    plant.journal.splice(photoIndex, 1);
+                    savePlants();
+                }
+            }
+        }
+
+        function processAndSaveImage(file, callback) {
+            if (!file) {
+                callback(null);
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    const canvas = document.createElement('canvas');
+                    const MAX_WIDTH = 500;
+                    const scaleFactor = MAX_WIDTH / img.width;
+                    canvas.width = img.width > MAX_WIDTH ? MAX_WIDTH : img.width;
+                    canvas.height = img.width > MAX_WIDTH ? img.height * scaleFactor : img.height;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    callback(canvas.toDataURL('image/jpeg', 0.6));
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        document.getElementById('add-photo-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const plantId = parseInt(document.getElementById('modal-plant-id').value);
+            const photoDate = document.getElementById('photo-date').value;
+            const height = document.getElementById('plant-height').value;
+            const health = document.getElementById('plant-health').value;
+            const fileInput = document.getElementById('photo-file');
+            const caption = document.getElementById('photo-caption').value;
+
+            const saveJournalEntry = (base64Img) => {
+                plants = plants.map(p => {
+                    if (p.id === plantId) {
+                        const journal = p.journal || [];
+                        const formattedDate = new Date(photoDate).toLocaleDateString('vi-VN');
+                        journal.unshift({
+                            id: Date.now(),
+                            image: base64Img,
+                            height: height ? parseFloat(height) : null,
+                            health: health,
+                            caption: caption || 'Cập nhật nhật ký ngày',
+                            date: formattedDate
+                        });
+                        return { ...p, journal };
+                    }
+                    return p;
+                });
+                savePlants();
+                closeModal();
+            };
+
+            if (fileInput.files && fileInput.files[0]) {
+                processAndSaveImage(fileInput.files[0], saveJournalEntry);
+            } else {
+                saveJournalEntry(null);
+            }
+        });
+
+        // --- 8. RENDER GIAO DIỆN CÂY TRỒNG ---
+        function renderPlants() {
+            const container = document.getElementById('plant-list');
+            const reminderAlert = document.getElementById('reminder-alert');
+            const reminderList = document.getElementById('reminder-list');
+            
+            container.innerHTML = '';
+            reminderList.innerHTML = '';
+            
+            let needWaterCount = 0;
+            let needWaterPlants = [];
+
+            if(plants.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white p-8 text-center rounded-2xl border border-slate-100 shadow-sm space-y-3">
+                        <div class="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center mx-auto text-xl">
+                            <i class="fa-solid fa-seedling"></i>
+                        </div>
+                        <p class="text-slate-600 font-medium">Bạn chưa thêm cây trồng nào!</p>
+                        <p class="text-xs text-slate-400">Hãy điền thông tin ở khung bên trái để bắt đầu theo dõi cây của bạn.</p>
+                    </div>
+                `;
+            }
+
+            const today = new Date();
+            today.setHours(0,0,0,0);
+
+            plants.forEach(plant => {
+                const nextWaterDate = calculateNextWater(plant.lastWatered, plant.waterFreq);
+                nextWaterDate.setHours(0,0,0,0);
+                
+                const isOverdue = nextWaterDate <= today;
+                const isWatered = plant.isWateredToday || false;
+                
+                if(!isWatered && isOverdue) {
+                    needWaterCount++;
+                    needWaterPlants.push(plant.name);
+                }
+
+                const daysGrowing = calculateDaysGrowing(plant.startDate);
+                const startDateFormatted = plant.startDate ? new Date(plant.startDate).toLocaleDateString('vi-VN') : 'Chưa rõ';
+
+                let journalHTML = '';
+                if (plant.journal && plant.journal.length > 0) {
+                    const entriesHTML = plant.journal.map((item, index) => {
+                        let healthBadgeClass = "bg-amber-100 text-amber-800";
+                        if (item.health === "Tốt") healthBadgeClass = "bg-emerald-100 text-emerald-800";
+                        if (item.health === "Kém") healthBadgeClass = "bg-rose-100 text-rose-800";
+
+                        return `
+                            <div class="relative group min-w-[140px] w-[140px] bg-slate-50 rounded-xl overflow-hidden border border-slate-200 flex-shrink-0 space-y-1 p-1.5">
+                                ${item.image ? `<img src="${item.image}" class="w-full h-20 object-cover rounded-lg">` : `<div class="w-full h-12 bg-slate-200 rounded-lg flex items-center justify-center text-slate-400 text-xs"><i class="fa-solid fa-image"></i></div>`}
+                                <button onclick="deletePhoto(${plant.id}, ${index})" class="absolute top-2 right-2 bg-rose-500 text-white w-4 h-4 rounded-full text-[9px] opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
+                                    <i class="fa-solid fa-xmark"></i>
+                                </button>
+                                <div>
+                                    <div class="flex items-center justify-between gap-1 mb-1">
+                                        <span class="text-[8px] font-bold text-emerald-700">${item.date}</span>
+                                        <span class="text-[8px] font-bold px-1 rounded ${healthBadgeClass}">${item.health}</span>
+                                    </div>
+                                    ${item.height ? `<p class="text-[9px] font-bold text-slate-700">Cao: ${item.height} cm</p>` : ''}
+                                    <p class="text-[9px] text-slate-500 truncate" title="${item.caption}">${item.caption}</p>
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+
+                    journalHTML = `
+                        <div class="space-y-1.5 pt-1 border-t border-slate-100">
+                            <p class="text-xs font-bold text-slate-700 flex items-center gap-1">
+                                <i class="fa-solid fa-book-open text-emerald-600"></i> Nhật Ký Theo Dõi (${plant.journal.length} ngày)
+                            </p>
+                            <div class="flex gap-2 overflow-x-auto pb-1 scrollbar-thin">${entriesHTML}</div>
+                        </div>
+                    `;
+                }
+
+                const card = document.createElement('div');
+                card.className = "bg-white p-5 rounded-2xl border border-slate-100 shadow-sm space-y-3 hover:shadow-md transition";
+                card.innerHTML = `
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <div class="flex items-center gap-2 mb-1">
+                                <span class="px-2 py-0.5 bg-emerald-100 text-emerald-800 text-[10px] font-bold rounded-md">${plant.type || 'Chưa phân loại'}</span>
+                                <span class="px-2 py-0.5 bg-sky-100 text-sky-800 text-[10px] font-bold rounded-md"><i class="fa-solid fa-calendar-day mr-1"></i>Đã trồng: ${daysGrowing} ngày</span>
+                            </div>
+                            <h3 class="font-bold text-slate-800 text-base">${plant.name}</h3>
+                            <p class="text-xs text-slate-400">Ngày bắt đầu: ${startDateFormatted} | Tưới gần nhất: ${plant.lastWatered}</p>
+                        </div>
+                        
+                        <button onclick="toggleWaterPlant(${plant.id})" 
+                            class="px-3 py-1 text-xs font-bold rounded-full transition flex items-center gap-1.5 cursor-pointer ${isWatered ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200' : 'bg-amber-100 text-amber-700 hover:bg-amber-200'}">
+                            <i class="fa-solid ${isWatered ? 'fa-check-circle' : 'fa-droplet'}"></i>
+                            ${isWatered ? 'Đã tưới' : 'Chưa tưới'}
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs bg-slate-50 p-3 rounded-xl border border-slate-100">
+                        <div><i class="fa-solid fa-clock text-amber-500 mr-1"></i> <span class="text-slate-500">Trưởng thành:</span> <strong>${plant.maturity || 'Chưa rõ'}</strong></div>
+                        <div><i class="fa-solid fa-location-dot text-rose-500 mr-1"></i> <span class="text-slate-500">Vị trí:</span> <strong>${plant.location || 'Chưa rõ'}</strong></div>
+                        <div class="md:col-span-2 pt-1 border-t border-slate-200/60">
+                            <p class="font-semibold text-emerald-800 mb-0.5"><i class="fa-solid fa-hand-holding-droplet text-emerald-600 mr-1"></i> Cách chăm sóc:</p>
+                            <p class="text-slate-600">${plant.careGuide || 'Chưa có hướng dẫn.'}</p>
+                        </div>
+                        <div class="md:col-span-2 pt-1 border-t border-slate-200/60">
+                            <p class="font-semibold text-rose-800 mb-0.5"><i class="fa-solid fa-bug text-rose-600 mr-1"></i> Bệnh thường gặp:</p>
+                            <p class="text-slate-600">${plant.diseases || 'Chưa có thông tin bệnh.'}</p>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between text-xs text-slate-500 mb-1">
+                            <span>Mức độ trưởng thành</span>
+                            <span id="stage-val-${plant.id}" class="font-semibold text-emerald-600">${plant.stage || 50}%</span>
+                        </div>
+                        <input type="range" min="0" max="100" value="${plant.stage || 50}" 
+                            onchange="updateStage(${plant.id}, this.value)"
+                            class="w-full h-2 bg-slate-100 rounded-lg appearance-none cursor-pointer accent-emerald-600">
+                    </div>
+
+                    ${journalHTML}
+
+                    <div class="flex justify-between items-center pt-2 border-t border-slate-50 gap-2 flex-wrap">
+                        <div class="flex gap-2">
+                            <button onclick="toggleWaterPlant(${plant.id})" class="px-3 py-1.5 ${isWatered ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-sky-500 hover:bg-sky-600'} text-white text-xs font-medium rounded-lg transition flex items-center gap-1.5 cursor-pointer">
+                                <i class="fa-solid fa-droplet"></i> ${isWatered ? 'Đã tưới (Bấm để hủy)' : 'Bấm để tưới cây'}
+                            </button>
+                            <button onclick="openPhotoModal(${plant.id})" class="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-medium rounded-lg transition flex items-center gap-1.5 border border-emerald-200 cursor-pointer">
+                                <i class="fa-solid fa-pen-to-square"></i> + Ghi Nhật Ký Hôm Nay
+                            </button>
+                        </div>
+                        <button onclick="deletePlant(${plant.id})" class="text-slate-400 hover:text-rose-500 text-xs transition p-1 cursor-pointer">
+                            <i class="fa-solid fa-trash"></i> Xóa
+                        </button>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+
+            if (needWaterPlants.length > 0) {
+                reminderAlert.classList.remove('hidden');
+                needWaterPlants.forEach(name => {
+                    const p = document.createElement('p');
+                    p.innerHTML = `• <strong>${name}</strong> chưa được tưới nước hôm nay!`;
+                    reminderList.appendChild(p);
+                });
+            } else {
+                reminderAlert.classList.add('hidden');
+            }
+
+            document.getElementById('total-plants').innerText = plants.length;
+            document.getElementById('need-water').innerText = needWaterCount;
+
+            renderGrowthChart();
+            checkAndSendBrowserNotifications();
+        }
+
+        // Form Submit Thêm Cây
+        document.getElementById('add-plant-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const newPlant = {
+                id: Date.now(),
+                name: document.getElementById('plant-name').value,
+                startDate: document.getElementById('plant-start-date').value,
+                type: document.getElementById('plant-type').value,
+                maturity: document.getElementById('plant-maturity').value,
+                location: document.getElementById('plant-location').value,
+                careGuide: document.getElementById('plant-care-guide').value,
+                diseases: document.getElementById('plant-diseases').value,
+                waterFreq: parseInt(document.getElementById('water-freq').value),
+                lastWatered: new Date().toISOString().split('T')[0],
+                isWateredToday: false,
+                stage: 10,
+                journal: []
+            };
+            plants.push(newPlant);
+            savePlants();
+            e.target.reset();
+            document.getElementById('plant-start-date').valueAsDate = new Date();
+        });
+    </script>
+</body>
+</html>
